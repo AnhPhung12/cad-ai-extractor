@@ -1,7 +1,9 @@
 FROM python:3.10-slim
 
-# Install system dependencies needed for ODA File Converter
-RUN apt-get update && apt-get install -y wget gdebi-core libgl1 libglib2.0-0
+# Install system dependencies needed for ODA File Converter (Qt6 headless)
+RUN apt-get update && apt-get install -y wget gdebi-core libgl1 libglib2.0-0 xvfb libxkbcommon0 libxcb-xinerama0 libegl1 libfontconfig1 && rm -rf /var/lib/apt/lists/*
+
+ENV QT_QPA_PLATFORM=offscreen
 
 # Copy the ODA File Converter .deb package and install it
 COPY ODAFileConverter_QT6_lnxX64_8.3dll_27.1.deb /tmp/oda.deb

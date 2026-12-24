@@ -8,7 +8,7 @@ from typing import List, Dict, Any, Optional
 import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 import ezdxf
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -371,12 +371,20 @@ def convert_dwg_to_dxf(dwg_filepath: str) -> str:
     os.replace(dwg_filepath, target_in)
 
     cmd = [ODA_EXE_PATH, in_dir, out_dir, "ACAD2018", "DXF", "0", "1"]
-    subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    env = os.environ.copy()
+    if sys.platform == "linux":
+        env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+
+    expected_dxf = os.path.join(out_dir, os.path.splitext(filename)[0] + ".dxf")
+    if not os.path.exists(expected_dxf):
+        err_msg = result.stderr.decode("utf-8", errors="ignore") or result.stdout.decode("utf-8", errors="ignore")
+        raise RuntimeError(f"ODAFileConverter thất bại (code {result.returncode}): {err_msg[:300]}")
 
     if os.path.exists(target_in):
         os.remove(target_in)
 
-    return os.path.join(out_dir, os.path.splitext(filename)[0] + ".dxf")
+    return expected_dxf
 
 
 # --- 6. XUẤT FILE EXCEL CHUẨN ĐỒ ÁN 11 CỘT ---
@@ -461,6 +469,7 @@ def export_excel_11_cols(items: List[Dict[str, Any]], file_path: str):
 # --- 7. ROUTE API CHÍNH ---
 @app.post("/api/upload-cad")
 async def upload_cad_pipeline(file: UploadFile = File(...)):
+  try:
     raw_path = f"exports/{file.filename}"
     with open(raw_path, "wb") as f:
         f.write(await file.read())
@@ -546,6 +555,10 @@ async def upload_cad_pipeline(file: UploadFile = File(...)):
         "items": final_bom_items,
         "download_url": f"/api/download/{out_excel_filename}"
     }
+  except HTTPException:
+    raise
+  except Exception as e:
+    raise HTTPException(status_code=500, detail=f"Lỗi xử lý bản vẽ: {str(e)}")
 
 
 @app.get("/api/download/{filename}")
