@@ -370,11 +370,11 @@ def convert_dwg_to_dxf(dwg_filepath: str) -> str:
     target_in = os.path.join(in_dir, filename)
     os.replace(dwg_filepath, target_in)
 
-    cmd = [ODA_EXE_PATH, in_dir, out_dir, "ACAD2018", "DXF", "0", "1"]
-    env = os.environ.copy()
     if sys.platform == "linux":
-        env.setdefault("QT_QPA_PLATFORM", "offscreen")
-    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        cmd = ["xvfb-run", "-a", ODA_EXE_PATH, in_dir, out_dir, "ACAD2018", "DXF", "0", "1"]
+    else:
+        cmd = [ODA_EXE_PATH, in_dir, out_dir, "ACAD2018", "DXF", "0", "1"]
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     expected_dxf = os.path.join(out_dir, os.path.splitext(filename)[0] + ".dxf")
     if not os.path.exists(expected_dxf):
